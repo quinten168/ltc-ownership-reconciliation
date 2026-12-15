@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% set hints = {
+  "Needs your choice": "Pick the matching account before anything can be proposed.",
+  "Change of ownership (CHOW)": "Revenue and open AR: the old account is preserved.",
+  "Re-parent": "Move the account to the correct parent.",
+  "Other fixes": "Name or address differs from the website.",
+  "Duplicates": "A second record at the same address.",
+  "Not on website": "Under Bellhaven in the CRM but no longer listed.",
+  "New accounts": "Listed on the website with no CRM account.",
+  "Contacts": "The website lists an administrator the account does not have."} %}
+{% block body %}
+<div class="summary">
+  <div><h1>{{ counts.get('pending', 0) }} proposals waiting for you</h1>
+    <span class="muted">{{ decided }} of {{ total }} decided. {{ 'Approving writes to the CRM.' if writes_on else 'Read-only: decisions are only recorded.' }}</span></div>
+</div>
+<div class="progress" aria-hidden="true"><i style="width: {{ (100 * decided / total) if total else 0 }}%"></i></div>
+<nav class="tabs">
+  {% for t in tabs %}
+    <a href="{{ url_for('queue', tab=t) }}" class="{{ 'on' if t == tab }}">{{ t }} {{ counts.get(t, 0) }}</a>
+  {% endfor %}
+</nav>
+{% for group, rows in groups.items() %}
+  <section class="group">
+    <h2>{{ group }} <span class="chip {{ 'chow' if 'CHOW' in group }}">{{ rows|length }}</span></h2>
+    <p>{{ hints[group] }}</p>
+    <div class="list">
+      {% for r in rows %}
+        <a class="row {{ 'failed' if tab == 'failed' }}" href="{{ url_for('detail', pid=r.id) }}">
+          <span><b>{{ r.title }}</b><small>{{ r.account or 'No CRM account selected' }}{% if r.edited %} · edited{% endif %}</small></span>
+          <span class="change">
+            {% for label, before, after in r.changes %}
+              <span><em>{{ label }}:</em> {% if before %}{{ before }} <em>&rarr;</em> {% endif %}{{ after }}</span>
+            {% endfor %}
+          </span>
+          <span class="chip {{ r.confidence }}">{{ r.confidence }}</span>
+        </a>
+      {% endfor %}
+    </div>
+  </section>
+{% else %}
+  <p class="muted">No {{ tab }} proposals.</p>
+{% endfor %}
+{% endblock %}

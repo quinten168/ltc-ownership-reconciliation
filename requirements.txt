@@ -1,0 +1,6 @@
+requests
+beautifulsoup4
+pytest
+python-dotenv
+openpyxl
+flask

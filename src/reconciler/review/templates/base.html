@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bellhaven ownership review</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="bar"><div>
+  <a class="brand" href="{{ url_for('queue') }}">Bellhaven<span>ownership review</span></a>
+  <nav class="links"><a href="{{ url_for('queue') }}">Proposals</a><a href="{{ url_for('locations') }}">All locations</a></nav>
+  <form method="post" action="{{ url_for('run_pipeline') }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="ghost" title="Scrape the website and read the CRM. Writes nothing to the CRM.">Run pipeline now</button>
+  </form>
+</div></header>
+<main class="{% block mainclass %}{% endblock %}">
+  {% for category, message in get_flashed_messages(with_categories=true) %}
+    <div class="flash {{ category }}" role="status">{{ message }}</div>
+  {% endfor %}
+  {% block body %}{% endblock %}
+</main>
+<dialog id="confirm" aria-label="Confirm your decision"></dialog>
+<script src="{{ url_for('static', filename='confirm.js') }}"></script>
+</body>
+</html>

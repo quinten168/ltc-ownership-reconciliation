@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="panel dialog" data-dialog>
+  <h1>{{ heading }}</h1>
+  <p><b>{{ subject }}</b></p>
+  <ul>{% for line in lines %}<li>{{ line }}</li>{% endfor %}</ul>
+  <form method="post" action="{{ action }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="confirm" value="1">
+    {% for k, v in fields.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    <button class="{{ 'danger' if danger else 'primary' }}">{{ button }}</button>
+    &nbsp; <a data-cancel href="{{ url_for('detail', pid=p.id) }}">Cancel</a>
+  </form>
+</div>
+{% endblock %}

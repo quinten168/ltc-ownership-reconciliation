@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="dialog" data-dialog>
+<h1>Confirm your edit</h1>
+<div class="panel sop {{ 'chow' if path == 'chow' }}" style="margin-top:16px">
+  <div><span class="muted">Lifetime revenue</span><b>{{ "{:,}".format((account or {}).get('lifetime_revenue') or 0) }}</b></div>
+  <div><span class="muted">Outstanding AR</span><b>{{ "{:,}".format((account or {}).get('outstanding_ar') or 0) }}</b></div>
+  <div><b style="font-size:14px">Resulting path</b>
+    {% if path == 'chow' %}CHOW: the old account is left as is, except chow_current_account.
+    {% elif path == 'reparent' %}Re-parent this account directly.{% else %}Update fields.{% endif %}</div>
+</div>
+<div class="panel"><table><tbody>
+  {% for k, v in (edited.create if 'create' in edited else edited).items() if k != 'survivor_note' %}
+    <tr><th>{{ k.replace('_', ' ') }}</th><td>{{ names.get(v, v) }}</td></tr>
+  {% endfor %}
+</tbody></table></div>
+<form method="post" action="{{ url_for('edit', pid=p.id) }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="confirm" value="1">
+  {% for k, v in fields.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+  <button class="primary">{{ 'Approve and write to CRM' if writes_on else 'Approve edited change' }}</button>
+  &nbsp; <a data-cancel href="{{ url_for('detail', pid=p.id) }}">Cancel</a>
+</form>
+</div>
+{% endblock %}

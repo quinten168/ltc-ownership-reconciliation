@@ -1,0 +1,43 @@
+# Daily scrape + match. Reads the website and the CRM; never writes to the CRM (the applier is not run here).
+# Needs repository secrets CRM_BASE_URL and CRM_TOKEN.
+name: daily-reconcile
+
+on:
+  schedule:
+    - cron: "0 13 * * *"  # 13:00 UTC, early morning in the US
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-reconcile
+
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+      # The database holds earlier proposals and decisions, so it has to survive between runs.
+      - uses: actions/cache@v4
+        with:
+          path: data/reconciler.db
+          key: reconciler-db-${{ github.run_id }}
+          restore-keys: reconciler-db-
+      - name: Scrape, match, store proposals
+        run: python -m reconciler.pipeline | tee -a "$GITHUB_STEP_SUMMARY"
+        env:
+          PYTHONPATH: src
+          CRM_BASE_URL: ${{ secrets.CRM_BASE_URL }}
+          CRM_TOKEN: ${{ secrets.CRM_TOKEN }}
+      # The queue is kept as a downloadable file so the reviewer can open it with: python -m reconciler.review.app --db <file>
+      - uses: actions/upload-artifact@v4
+        with:
+          name: review-queue
+          path: data/reconciler.db
+          retention-days: 7

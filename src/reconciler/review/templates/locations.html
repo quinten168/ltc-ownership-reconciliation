@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% set columns = [("name", "Website location"), ("account", "CRM account"),
+                  ("parent", "Parent"), ("crm_status", "Status"), ("basis", "Matched on"), ("confidence", "Match"),
+                  ("changes", "What needs fixing"), ("status", "Proposals")] %}
+{% block mainclass %}wide{% endblock %}
+{% block body %}
+<div class="summary"><div><h1>All {{ total }} website locations</h1>
+  <span class="muted">Every location on the website classified against the CRM, plus the Bellhaven accounts the website no longer lists.</span></div></div>
+
+<div class="stats" id="stats">
+  {% for c in categories %}
+    <button type="button" class="stat" data-category="{{ c }}"><b>{{ rows|selectattr('category', 'equalto', c)|list|length }}</b><span class="muted">{{ c }}</span></button>
+  {% endfor %}
+</div>
+
+<div class="toolbar" id="toolbar">
+  <input type="search" id="q" placeholder="Search anything" aria-label="Search">
+  <label>Group by
+    <select id="group">
+      <option value="category">Category</option><option value="parent">Parent</option><option value="state">State</option>
+      <option value="confidence">Confidence</option><option value="status">Proposal status</option><option value="">None</option>
+    </select></label>
+  <label>Category <select id="f-category"><option value="">All</option>{% for c in categories %}<option>{{ c }}</option>{% endfor %}</select></label>
+  <label>Location (state) <select id="f-state"><option value="">All</option>
+    {% for s in rows|map(attribute='state')|select|unique|sort %}<option>{{ s }}</option>{% endfor %}</select></label>
+  <label>Proposal status <select id="f-status"><option value="">All</option>
+    {% for s in ("pending", "approved", "rejected", "failed", "none") %}<option>{{ s }}</option>{% endfor %}</select></label>
+  <label>Confidence <select id="f-confidence"><option value="">All</option><option>high</option><option>medium</option><option>low</option></select></label>
+  <button type="button" class="ghost dark" id="clear">Clear</button>
+  <span class="muted" id="count"></span>
+</div>
+
+<div class="panel scroll"><table class="grid" id="grid">
+  <thead><tr>{% for key, label in columns %}<th><button type="button" data-sort="{{ key }}">{{ label }} <i></i></button></th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr data-category="{{ r.category }}" data-name="{{ r.name }}" data-state="{{ r.state }}"
+        data-account="{{ r.account.name if r.account else (r.candidates|map(attribute='name')|join(', ')) }}"
+        data-parent="{{ r.parent }}" data-crm_status="{{ r.crm_status }}" data-basis="{{ r.basis }}"
+        data-confidence="{{ r.confidence }}" data-changes="{{ r.changes|join('; ') }}" data-status="{{ r.status }}">
+      <td><b>{{ r.name }}</b><br><span class="muted">{{ r.place }}</span></td>
+      <td>{% if r.account %}{{ r.account.name }}{% elif r.candidates %}{% for c in r.candidates %}{{ c.name }}<br>{% endfor %}{% else %}<span class="muted">none</span>{% endif %}</td>
+      <td>{{ r.parent|replace(' (Parent Account)', '') }}</td>
+      <td>{{ r.crm_status }}</td>
+      <td>{{ r.basis }}</td>
+      <td>{% if r.confidence %}<span class="chip {{ r.confidence }}">{{ r.confidence }}</span>{% endif %}</td>
+      <td>{% for line in r.changes %}<div>{{ line }}</div>{% endfor %}</td>
+      <td>{% for p in r.proposals %}<a class="chip {{ 'chow' if p.label == 'change of ownership' }}" href="{{ url_for('detail', pid=p.id) }}">{{ p.label }}: {{ p.view }}</a> {% endfor %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<script src="{{ url_for('static', filename='locations.js') }}"></script>
+{% endblock %}

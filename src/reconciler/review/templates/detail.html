@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="crumbs">
+  <a href="{{ url_for('queue') }}">&larr; All proposals</a>
+  <span>
+    {% if prev_id %}<a href="{{ url_for('detail', pid=prev_id) }}">&lsaquo; Previous</a>{% endif %}
+    {% if position %}<span class="muted">&nbsp; {{ position }} of {{ pending_total }} pending &nbsp;</span>{% endif %}
+    {% if next_id %}<a href="{{ url_for('detail', pid=next_id) }}">Next &rsaquo;</a>{% endif %}
+  </span>
+</div>
+<div class="title">
+  <h1>{{ (evidence.website or {}).name or (account or {}).name }}</h1>
+  <span class="chip {{ 'chow' if p.sop_path == 'chow' }}">{{ group }}</span>
+  <span class="chip {{ evidence.confidence }}">{{ evidence.confidence }} confidence</span>
+  {% if view != 'pending' %}<span class="chip">{{ view }}</span>{% endif %}
+</div>
+<div>{{ evidence.reason }}<br>
+  <span class="muted">Matched on: {{ evidence.match_basis }}
+  {% if evidence.website %} · <a href="{{ evidence.website.url }}" target="_blank" rel="noopener">Open website page</a>{% endif %}</span></div>
+
+{% if outdated and p.status == 'pending' %}<div class="note">The CRM account changed since this was proposed. Run the pipeline before approving.</div>{% endif %}
+{% if view == 'failed' %}<div class="note">Write failed: {{ result.error or 'the write did not finish' }}</div>{% endif %}
+{% if p.status == 'stale' and result.error %}<div class="note">Not written: {{ result.error }}</div>{% endif %}
+
+<div class="layout">
+  <div>
+    {% if account %}
+      <div class="panel sop {{ 'chow' if p.sop_path == 'chow' }}">
+        <div><span class="muted">Lifetime revenue</span><b>{{ "{:,}".format(account.lifetime_revenue or 0) }}</b></div>
+        <div><span class="muted">Outstanding AR</span><b>{{ "{:,}".format(account.outstanding_ar or 0) }}</b></div>
+        <div><b style="font-size:14px">SOP check</b>
+          {% if p.sop_path == 'chow' %}Both above zero, so this is a change of ownership. Keep the old account.
+          {% elif p.sop_path == 'reparent' %}Not both above zero, so re-parent this account directly.
+          {% else %}This proposal does not move the account to another parent.{% endif %}</div>
+      </div>
+    {% endif %}
+
+    <div class="panel">
+      <h2>Website and CRM, raw values</h2>
+      <div class="scroll"><table>
+        <thead><tr><th>Field</th><th>Website</th>
+          {% for a in shown %}<th>CRM: {{ a.name }}{% if a.account_id == p.account_id %} (this account){% elif a.account_id == survivor %} (kept){% endif %}</th>{% else %}<th>CRM: no account</th>{% endfor %}</tr></thead>
+        <tbody>
+        {% for r in table if r.web or r.cells|selectattr('value', 'ne', '')|list %}
+          <tr><th>{{ r.label }}</th><td>{{ r.web }}</td>
+            {% for c in r.cells %}<td class="{{ 'diff' if c.diff }}">{{ c.value }}</td>{% else %}<td></td>{% endfor %}</tr>
+        {% endfor %}
+        </tbody>
+      </table></div>
+      <p class="muted">Marked cells differ from the website.</p>
+      <details><summary>Normalized values, used for matching only</summary>
+        <div class="scroll"><table><tbody>
+          {% for r in table if r.web_normalized %}
+            <tr><th>{{ r.label }}</th><td>{{ r.web_normalized }}</td>{% for c in r.cells %}<td>{{ c.normalized }}</td>{% endfor %}</tr>
+          {% endfor %}
+        </tbody></table></div>
+      </details>
+    </div>
+
+    {% if writes %}
+      <div class="panel"><h2>CRM write log</h2>
+        <div class="scroll"><table>
+          <thead><tr><th>Step</th><th>Request</th><th>Account</th><th>Result</th></tr></thead>
+          <tbody>
+          {% for w in writes %}
+            <tr><th>{{ w.step.replace('_', ' ') }}</th><td>{{ w.method }} <code>{{ w.request }}</code></td><td>{{ w.account_id or '' }}</td>
+              <td>{{ 'ok' if w.ok else 'failed' }} {{ w.status_code or '' }}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table></div>
+      </div>
+    {% endif %}
+
+    {% if form and not outdated %}
+      <details class="panel"><summary>Edit before approving</summary>
+        <p class="muted">Account id, lifetime revenue and outstanding AR are locked.</p>
+        <form method="post" action="{{ url_for('edit', pid=p.id) }}" data-confirm>
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <div class="fields">
+            {% for field, value in form.items() %}
+              <div class="{{ 'wide' if field == 'note' }}"><label for="f-{{ field }}">{{ field.replace('_', ' ') }}</label>
+                {% if field == 'parent_id' %}
+                  <select id="f-{{ field }}" name="parent_id">
+                    {% if not value %}<option value="" selected>(none)</option>{% endif %}
+                    {% for id, name in parents.items() %}<option value="{{ id }}" {{ 'selected' if id == value }}>{{ name }}</option>{% endfor %}
+                  </select>
+                {% elif field in ('status', 'care_type') %}
+                  <select id="f-{{ field }}" name="{{ field }}">
+                    {% set options = statuses if field == 'status' else care_types %}
+                    {% if value not in options %}<option value="{{ value }}" selected>{{ value or '(blank)' }}</option>{% endif %}
+                    {% for o in options %}<option {{ 'selected' if o == value }}>{{ o }}</option>{% endfor %}
+                  </select>
+                {% elif field == 'note' %}
+                  <textarea id="f-{{ field }}" name="note" rows="3">{{ value }}</textarea>
+                {% else %}
+                  <input type="text" id="f-{{ field }}" name="{{ field }}" value="{{ value }}">
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+          <button class="primary">Preview edit</button>
+        </form>
+      </details>
+    {% endif %}
+  </div>
+
+  <aside class="side">
+    <div class="panel">
+      {% if p.type == 'needs_choice' %}
+        <h2>Which account is this location?</h2>
+        {% if p.status == 'pending' and p.website_slug %}
+          <form method="post" action="{{ url_for('choose', pid=p.id) }}" data-confirm>
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            {% for a in shown %}
+              <label class="choice"><input type="radio" id="c-{{ a.account_id }}" name="account_id" value="{{ a.account_id }}" required>
+                <span>{{ a.name }}<br><span class="muted">{{ a.parent_name or 'No parent' }}</span></span></label>
+            {% endfor %}
+            <label class="choice"><input type="radio" id="c-new" name="account_id" value="{{ new }}"><span>None of these. Create a new account.</span></label>
+            <button class="primary">Save choice</button>
+          </form>
+        {% endif %}
+      {% else %}
+        <h2>{{ {'pending': 'If you approve', 'applied': 'What was written'}.get(p.status, 'Proposed change') }}</h2>
+        <ul>
+          {% if 'contact' in change %}
+            <li>{{ 'Reactivate' if change.reactivate else 'Add' }} <b>{{ change.contact.name }}</b> as {{ change.contact.title }}</li>
+            {% for c in change.deactivate %}<li>Set {{ c.name }} to inactive (not deleted)</li>{% endfor %}
+          {% elif 'create' in change %}
+            <li>Create <b>{{ change.create.name }}</b> under {{ parents.get(change.create.parent_id, change.create.parent_id) }}<br>
+              <span class="muted">{{ change.create.billing_street }}, {{ change.create.billing_city }} {{ change.create.billing_state }} {{ change.create.billing_zip }} · {{ change.create.care_type }}</span></li>
+            {% if account %}<li>On the old account, set only <code>chow_current_account</code> to the new id.</li>{% endif %}
+          {% else %}
+            {% for field, before, after, name in diff %}
+              <li><b>{{ field.replace('_', ' ') }}</b>: {{ parents.get(before, before) or '(blank)' }} &rarr; {{ parents.get(after, after) }}{% if name and after not in parents %} ({{ name }}){% endif %}</li>
+            {% endfor %}
+            {% if change.survivor_note %}<li>Add a note to the kept account: {{ change.survivor_note }}</li>{% endif %}
+          {% endif %}
+        </ul>
+        {% if edited %}<p class="muted">Approved with edits: <code>{{ edited|tojson }}</code></p>{% endif %}
+        {% if p.status == 'pending' and not outdated %}
+          <form method="post" action="{{ url_for('approve', pid=p.id) }}" data-confirm>
+            <input type="hidden" name="csrf" value="{{ csrf }}"><button class="primary">Approve</button>
+          </form>
+        {% endif %}
+      {% endif %}
+      {% if view == 'failed' and writes_on %}
+        <form method="post" action="{{ url_for('retry', pid=p.id) }}" data-confirm>
+          <input type="hidden" name="csrf" value="{{ csrf }}"><button class="primary">Retry</button>
+        </form>
+      {% endif %}
+      {% if p.status == 'pending' %}
+        <form method="post" action="{{ url_for('reject', pid=p.id) }}" data-confirm>
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="text" id="reviewer_note" name="reviewer_note" placeholder="Reason for rejecting (optional)" aria-label="Reason for rejecting">
+          <button class="danger">Reject</button>
+        </form>
+      {% endif %}
+    </div>
+  </aside>
+</div>
+{% endblock %}
