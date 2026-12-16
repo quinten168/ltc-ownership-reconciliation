@@ -66,7 +66,26 @@ PYTHONPATH=src .venv/bin/python -m reconciler.applier --dry-run   # planned writ
 | Duplicate account at the same address | 5 |
 | Under Bellhaven in the CRM but not on the website: Alliance, Coldwater, Sandusky | 3 |
 
-That is 26 account proposals (a duplicate or off-website account is counted separately from the locations above), plus 8 contact proposals.
+That is 26 account proposals (a duplicate or off-website account is counted separately from the locations above), plus 8 contact proposals. Two more contact proposals (Batavia, Tiffin) followed once their new accounts existed.
+
+## Result after review (2026-12-15)
+
+33 proposals were approved and written to the CRM. 3 are left open on purpose.
+
+| Written to the CRM | Count |
+|---|---|
+| Change of ownership with a new account: Marietta, Tiffin | 2 |
+| Change of ownership to an existing account: Sandusky (to Millstone Care of Sandusky) | 1 |
+| Moved to the Bellhaven parent | 3 |
+| Name or address fix | 8 |
+| New account: Batavia, Carlisle | 2 |
+| Duplicate marked | 5 |
+| Not on the website, set to `Needs Review`: Alliance, Coldwater | 2 |
+| Administrator contact | 10 |
+
+The CRM went from 121 to 125 accounts (the four created above): 109 `Active`, 13 `Inactive`, 3 `Needs Review`.
+
+One duplicate was edited before approval: Harborview Shores of Erie is marked a duplicate of Bellhaven Shores of Erie but set to `Needs Review` instead of `Inactive`, so a person can confirm it.
 
 ## Matching
 

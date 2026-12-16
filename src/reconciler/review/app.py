@@ -18,20 +18,21 @@ from ..matcher import NEW, link_locations
 from . import edits
 
 TABS = ("pending", "approved", "rejected", "failed", "stale")
-GROUPS = ("Needs your choice", "Change of ownership (CHOW)", "Re-parent", "Other fixes", "Duplicates",
-          "Not on website", "New accounts", "Contacts")
+# Most important first: parent links and the SOP, then missing and duplicate records, then cosmetic fixes.
+GROUPS = ("Change of ownership (CHOW)", "Re-parent", "Needs your choice", "New accounts", "Duplicates",
+          "Not on website", "Other fixes", "Contacts")
 NOT_WRITTEN = "Decision recorded. Nothing has been written to the CRM."
 
 
 def group_of(row) -> str:
     if row["type"] == "needs_choice":
-        return GROUPS[0]
+        return "Needs your choice"
     if row["sop_path"] == "chow":
-        return GROUPS[1]
+        return "Change of ownership (CHOW)"
     if row["sop_path"] == "reparent":
-        return GROUPS[2]
-    return {"fix_account": GROUPS[3], "duplicate": GROUPS[4], "orphan": GROUPS[5], "create_account": GROUPS[6],
-            "contact": GROUPS[7]}[row["type"]]
+        return "Re-parent"
+    return {"fix_account": "Other fixes", "duplicate": "Duplicates", "orphan": "Not on website",
+            "create_account": "New accounts", "contact": "Contacts"}[row["type"]]
 
 
 def view_of(row, writes_on: bool) -> str:

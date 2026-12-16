@@ -8,4 +8,5 @@ node_modules/
 *.log
 data/*.db
 data/*.log
+docs/demo_script.md
 BRIEF.md
